@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="docarchive-token" content="__TOKEN__">
+<title>문서 검색</title>
+<style>
+/* Plain CSS that old Edge/Chrome on an offline PC understand: no light-dark(), color-mix(), :has() or nesting */
+@font-face{font-family:"Pretendard Variable";font-weight:45 920;font-style:normal;font-display:swap;
+src:url(/fonts/PretendardVariable.woff2) format("woff2-variations"),url(/fonts/PretendardVariable.woff2) format("woff2")}
+:root{--bg:#f4f6f9;--panel:#fff;--ink:#18202a;--muted:#5d6874;--line:#dde2e8;--line2:#edf0f3;--accent:#12936b;--accent-ink:#fff;
+--soft:#e8f5ef;--warn:#b3261e;--warn-soft:#fcebea;--amber:#c27612;--amber-soft:#fff6e6;--mark:#ffef9e;
+--side:#1d2733;--side-ink:#c5cfd9;--side-on:#2b3a49;--shadow:0 1px 3px rgba(16,24,40,.07);--shadow2:0 4px 14px rgba(16,24,40,.08)}
+@media (prefers-color-scheme: dark){:root{--bg:#0f1318;--panel:#171c22;--ink:#e6e9ec;--muted:#98a2ad;--line:#2a323b;--line2:#20262d;
+--accent:#34c595;--accent-ink:#06140e;--soft:#13261e;--warn:#ff8a7d;--warn-soft:#2b1716;--amber:#f0b04a;--amber-soft:#2a210f;--mark:#5a4a00;
+--side:#0b0f13;--side-ink:#aab4bf;--side-on:#1d2631;--shadow:none;--shadow2:none}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Pretendard Variable",Pretendard,"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo",sans-serif;
+font-size:15px;line-height:1.6;letter-spacing:-.005em;-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:anywhere}
+button,input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink);letter-spacing:inherit}
+
+/* layout: a menu on the left, the work on the right */
+.app{display:flex;min-height:100vh}
+.side{width:224px;flex:none;background:var(--side);color:var(--side-ink);padding:18px 14px;display:flex;flex-direction:column;gap:4px;
+position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;font-weight:700;font-size:17px;padding:4px 8px 20px;white-space:nowrap}
+.logo{width:28px;height:28px;border-radius:8px;background:var(--accent);display:flex;align-items:center;justify-content:center;flex:none}
+.tabs{display:flex;flex-direction:column;gap:3px}
+.tabs button{display:flex;align-items:center;gap:11px;background:none;border:0;border-radius:10px;padding:10px 11px;color:var(--side-ink);
+cursor:pointer;font-size:15px;text-align:left}
+.tabs button svg{flex:none}
+.tabs button:hover{background:var(--side-on)}
+.tabs button.on{background:var(--side-on);color:#fff;font-weight:700}
+.tabs .n{margin-left:auto;background:#e8a33d;color:#1d2733;font-size:12px;font-weight:700;border-radius:99px;padding:0 8px;line-height:20px}
+.side-bottom{margin-top:auto;border-top:1px solid #2f3c4a;padding:14px 8px 4px;display:flex;flex-direction:column;gap:12px}
+.switches{display:flex;flex-direction:column;gap:12px}
+.switch{display:inline-flex;align-items:center;gap:9px;cursor:pointer;user-select:none;font-size:14px;color:var(--side-ink)}
+.switch input{position:absolute;opacity:0;width:1px;height:1px}
+.switch .track{width:36px;height:20px;border-radius:10px;background:#4a5664;position:relative;transition:background .15s;flex:none}
+.switch .knob{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:left .15s}
+.switch input:checked+.track{background:var(--accent)}
+.switch input:checked+.track .knob{left:18px}
+.switch input:focus-visible+.track{outline:2px solid var(--accent);outline-offset:2px}
+.switch input:disabled+.track{opacity:.45}
+.switch.on{color:#fff}
+main .switch{color:var(--muted)}main .switch .track{background:var(--line)}main .switch.on{color:var(--ink)}
+.content{flex:1;min-width:0;display:flex;flex-direction:column}
+.status{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line)}
+.status .row{max-width:1040px;margin:0 auto;padding:0 32px;display:flex;align-items:center;gap:12px;min-height:40px;font-size:13.5px;color:var(--muted)}
+.status .row a{color:var(--accent);cursor:pointer;text-decoration:underline}
+.status.busy .row{color:var(--ink)}
+.status.bad{background:var(--warn-soft)}.status.bad .row{color:var(--warn)}
+.bar{flex:none;width:140px;height:6px;border-radius:3px;background:var(--line);overflow:hidden;display:none}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.status.busy .bar{display:block}
+main{width:100%;max-width:1040px;margin:0 auto;padding:28px 32px 80px}
+section.panel{display:none}section.panel.on{display:block}
+.hello{font-size:26px;font-weight:700;margin:0 0 4px;letter-spacing:-.02em}
+.sub{color:var(--muted);margin:0 0 18px;font-size:15px}
+h2{font-size:18px;margin:30px 0 10px;letter-spacing:-.01em}h2:first-child{margin-top:4px}
+h3{font-size:16px;margin:0 0 8px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin:12px 0;box-shadow:var(--shadow)}
+.info{color:var(--muted);font-size:13.5px;margin:6px 0}
+.empty{color:var(--muted);font-size:14px;padding:6px 0}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:6px 13px;cursor:pointer;white-space:nowrap;line-height:1.4}
+.btn:hover{border-color:var(--muted)}
+.btn.p{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+.btn.danger{color:var(--warn);border-color:var(--warn)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.sm{padding:4px 10px;font-size:13px}
+input[type=text],input[type=date],input:not([type]),select,textarea{border:1px solid var(--line);border-radius:9px;background:var(--panel);padding:7px 11px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+textarea{width:100%;min-height:120px;line-height:1.5}
+
+/* search */
+.searchbar{display:flex;gap:8px;background:var(--panel);border-radius:14px;box-shadow:var(--shadow2);padding:6px 6px 6px 8px;border:1px solid var(--line)}
+.searchbar input{flex:1;font-size:17px;padding:10px 12px;border:0;background:transparent;min-width:0}
+.searchbar input:focus{outline:none}
+.searchbar .btn{font-size:16px;padding:0 24px;border-radius:10px}
+.modes{display:inline-flex;gap:0;margin:12px 0 4px;border:1px solid var(--line);border-radius:99px;padding:3px;background:var(--panel)}
+.modes label{border-radius:99px;padding:5px 16px;cursor:pointer;font-size:14px;color:var(--muted)}
+.modes input{position:absolute;opacity:0}
+.modes label:has(input:checked){background:var(--accent)}
+.modes input:checked+span{color:#fff;font-weight:700}
+.modes input:focus-visible+span{outline:2px solid var(--accent);outline-offset:4px}
+details.more{margin:6px 0 0}details.more>summary{font-size:13.5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:13.5px;color:var(--muted);align-items:center;padding:8px 0 2px}
+.filters label{display:inline-flex;gap:6px;align-items:center}
+.filters input,.filters select{font-size:13.5px;padding:5px 9px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;align-items:center;font-size:13px}
+.chip{border:1px solid var(--accent);background:var(--soft);border-radius:99px;padding:1px 4px 1px 10px;display:inline-flex;gap:4px;align-items:center;cursor:pointer}
+.chip button{border:0;background:none;color:var(--muted);cursor:pointer;font-size:14px;padding:0 4px}
+.chip.pin{background:var(--accent);color:var(--accent-ink)}
+.sugg a{color:var(--accent);cursor:pointer;text-decoration:underline;margin-right:8px}
+.res{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 18px 14px 16px;margin:10px 0;box-shadow:var(--shadow);display:flex;gap:14px}
+.res .body{flex:1;min-width:0}
+.res h3{margin:0;font-size:16px;line-height:1.45}
+.res .path{color:var(--muted);font-size:12.5px;margin:2px 0 6px;word-break:break-all}
+.res .path b{color:var(--accent);font-weight:600}
+.res .snip{font-size:14px}
+.res .snip mark{background:var(--mark);color:inherit;padding:0 2px;border-radius:3px}
+.res .why{font-size:13px;color:var(--muted);margin-top:4px}
+.res .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.ft{width:34px;height:40px;border-radius:7px;flex:none;color:#fff;font-weight:700;font-size:11.5px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;background:#7a8591}
+.ft.w{background:#2b6cd4}.ft.p{background:#d9612b}.ft.f{background:#c9302c}.ft.x{background:#1d8a4e}.ft.h{background:#2a8cc4}.ft.i{background:#8a5cc7}
+.badge{display:inline-block;font-size:11.5px;font-weight:400;border-radius:5px;padding:0 6px;margin-left:6px;border:1px solid var(--line);vertical-align:2px}
+.badge.missing{color:var(--warn);border-color:var(--warn)}.badge.exact{color:var(--accent);border-color:var(--accent)}
+.ask{background:var(--soft);border-radius:10px;padding:9px 13px;margin:8px 0}
+.warnbox{background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:9px 13px;margin:8px 0}
+
+/* home (search tab with nothing typed) */
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:22px 0}
+.tile{background:var(--panel);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow);border:1px solid var(--line2)}
+.tile b{display:block;font-size:28px;line-height:1.2;letter-spacing:-.02em}
+.tile span{font-size:13.5px;color:var(--muted)}
+.tile.warn b{color:var(--amber)}
+.tile.click{cursor:pointer}.tile.click:hover{border-color:var(--amber)}
+.help{background:var(--amber-soft);border:1px solid #f0dcb0;border-radius:14px;padding:14px 18px;font-size:14.5px;position:relative}
+.help b{display:block;margin-bottom:6px}
+.help ol{margin:0;padding-left:20px;line-height:1.85}
+.help .x{position:absolute;right:12px;top:10px;border:0;background:none;color:var(--muted);cursor:pointer;font-size:13px}
+.help code{background:rgba(0,0,0,.06);border-radius:5px;padding:1px 6px;font-family:inherit;font-size:13.5px}
+.folders{display:flex;gap:8px;flex-wrap:wrap}
+.folders button{background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:8px 14px;font-size:14px;box-shadow:var(--shadow);cursor:pointer;display:inline-flex;gap:8px;align-items:center}
+.folders button:hover{border-color:var(--accent)}
+.folders small{color:var(--muted);font-size:12.5px}
+
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font-weight:600;color:var(--muted);font-size:13px;text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+td{border-bottom:1px solid var(--line2);padding:8px;text-align:left;vertical-align:top}
+td.nm{min-width:140px}td.act{white-space:nowrap;text-align:right}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line2);border-radius:14px;padding:14px 16px;font-size:13.5px;color:var(--muted);box-shadow:var(--shadow)}
+.card b{font-size:24px;display:block;color:var(--ink)}
+details{margin:12px 0}details>summary{cursor:pointer;color:var(--muted);font-size:14px;padding:4px 0}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;display:none;z-index:9;max-width:90vw}
+.mv{font-size:13px;border-bottom:1px dashed var(--line);padding:5px 0;cursor:pointer}
+.row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+/* chat */
+.chatlog{display:flex;flex-direction:column;gap:12px;margin:4px 0 16px}
+.msg{max-width:86%;padding:11px 15px;border-radius:14px;box-shadow:var(--shadow)}
+.msg .txt{white-space:pre-wrap}
+.msg.me{align-self:flex-end;background:var(--accent);color:var(--accent-ink);border-bottom-right-radius:4px}
+.msg.ai{align-self:flex-start;background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg.wait{color:var(--muted)}
+.cdocs{margin:8px 0 0;padding-left:22px}
+.cdocs li{margin:8px 0}
+.cdocs .nm{font-weight:600}.cdocs .where,.cdocs .about{font-size:13px;color:var(--muted)}
+.cdocs .btns{display:flex;gap:6px;margin-top:4px}
+.prop{display:flex;gap:8px;margin-top:10px;align-items:center}
+.egs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.egs button{border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:4px 12px;font-size:13.5px;cursor:pointer}
+.egs button:hover{border-color:var(--accent);color:var(--accent)}
+.grow{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line2)}
+.grow .gt{flex:1}
+p.info a,.info a{color:var(--accent);cursor:pointer;text-decoration:underline}
+
+/* narrow windows: the menu becomes a bar on top */
+@media (max-width: 820px){
+.app{flex-direction:column}
+.side{width:auto;height:auto;position:static;flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:10px 12px}
+.brand{padding:0 8px 0 0}
+.tabs{flex-direction:row;flex-wrap:wrap}
+.tabs button{padding:7px 10px;font-size:14px}
+.side-bottom{margin:0 0 0 auto;border:0;padding:0;flex-direction:row}
+.switches{flex-direction:row}
+main{padding:20px 16px 70px}.status .row{padding:0 16px}
+.tiles{grid-template-columns:minmax(0,1fr)}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="side">
+  <div class="brand"><span class="logo"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1h5l3 3v9H3z" fill="#fff"/></svg></span>문서 검색</div>
+  <nav class="tabs"><button data-tab="search" class="on"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12.5 12.5L17 17" stroke="currentColor" stroke-width="2"/></svg><span>검색</span></button><button data-tab="chat"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 3h14v9H7l-4 3v-3H2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>AI와 대화</span></button><button data-tab="organize"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 4h5l2 2h7v9H2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>분류·정리</span><span class="n" id="nav-pending" style="display:none"></span></button><button data-tab="admin"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 15V9M8 15V4M13 15v-7" stroke="currentColor" stroke-width="2"/></svg><span>처리 현황</span></button></nav>
+  <div class="side-bottom">
+    <div class="switches">
+      <label class="switch" id="sw-auto-l" title="끄면 입력 폴더 처리와 AI 분류를 멈춥니다. 검색은 됩니다"><input type="checkbox" id="sw-auto"><span class="track"><span class="knob"></span></span><span>자동 정리</span></label>
+      <label class="switch" id="sw-ai-l" title="끄면 AI가 쓰던 메모리를 비웁니다. 키워드 검색은 그대로 되고, 새 문서 분류는 AI를 켤 때까지 기다립니다"><input type="checkbox" id="sw-ai"><span class="track"><span class="knob"></span></span><span>AI</span></label>
+    </div>
+  </div>
+</aside>
+<div class="content">
+  <div class="status" id="status"><div class="row"><div class="bar"><i id="st-bar"></i></div><span id="st-text">상태를 불러오는 중…</span></div></div>
+<main>
+<section class="panel on" id="tab-search">
+  <h1 class="hello">무엇을 찾으세요?</h1>
+  <p class="sub">파일 이름, 내용에 있는 단어, 기억나는 대로 적어도 됩니다.</p>
+  <form class="searchbar" id="sf"><input id="q" placeholder="예: 작년 연간 보고서" autocomplete="off" autofocus><button class="btn p">찾기</button></form>
+  <div class="modes">
+    <label title="적은 말이 들어간 문서"><input type="radio" name="mode" value="keyword" checked><span>단어로 찾기</span></label>
+    <label title="흐릿한 기억으로 찾기(AI가 기간·형식·사람을 읽음)"><input type="radio" name="mode" value="clue"><span>기억나는 대로 찾기</span></label>
+  </div>
+  <details class="more"><summary>자세히 찾기 (형식·문서함·폴더·기간·작성자)</summary>
+  <div class="filters">
+    <label>형식 <select id="f-ext"><option value="">전체</option><option value="docx,doc">Word</option><option value="pptx,ppt">PPT</option><option value="pdf">PDF</option><option value="txt">TXT</option><option value="xlsx,xls,xlsm,csv">엑셀</option><option value="hwp,hwpx">한글</option></select></label>
+    <label>문서함 <select id="f-root"><option value="">전체</option></select></label>
+    <label title="원본 파일이 있는 폴더(분류 폴더가 아님)">원본 폴더 <input id="f-folder" placeholder="탐색기 경로도 됨" size="16"></label>
+    <label>기간 <input id="f-from" type="date"> ~ <input id="f-to" type="date"></label>
+    <label>작성자 <input id="f-author" size="8"></label>
+  </div>
+  </details>
+  <div id="home">
+    <div class="tiles" id="tiles"></div>
+    <div class="help" id="help"><button class="x" id="help-x" type="button">닫기</button><b>처음이라면</b><ol>
+      <li>바탕화면 <b style="display:inline">입력</b> 폴더에 파일을 넣으세요. 폴더째 넣어도 됩니다.<span id="help-inbox"></span></li>
+      <li>몇 분 지나면 AI가 읽고 주제별 폴더로 정리합니다. 진행 상황은 맨 위 줄에 나옵니다.</li>
+      <li>위 칸에 단어나 기억나는 내용을 적어 찾으세요.</li>
+      <li>잘못 들어간 문서는 <b style="display:inline">AI와 대화</b>에서 "○○ 문서는 빼줘"라고 말하면 다시 분류합니다.</li></ol></div>
+    <h2>분류 폴더</h2>
+    <div class="folders" id="folders"><span class="empty">아직 없습니다. 문서를 넣으면 AI가 만듭니다.</span></div>
+  </div>
+  <div id="chips" class="chips"></div>
+  <div id="info" class="info"></div>
+  <div id="ask"></div>
+  <div id="results"></div>
+</section>
+
+<section class="panel" id="tab-chat">
+  <h1 class="hello">AI와 대화</h1>
+  <p class="sub">찾기, 요약, 옮기기, 잘못 들어간 문서 빼기를 말로 시킬 수 있습니다.</p>
+  <div id="chat-log" class="chatlog"></div>
+  <form class="searchbar" id="chat-f"><input id="chat-q" placeholder="AI에게 할 말을 적으세요(찾기, 요약, 옮기기, 빼기)" autocomplete="off"><button class="btn p" id="chat-send">보내기</button></form>
+  <p class="info">대화로 저장한 기준은 <a href="#organize" id="chat-guides">분류·정리 탭의 분류 기준</a>에서 보고 지울 수 있습니다.</p>
+</section>
+
+<section class="panel" id="tab-organize">
+  <h1 class="hello">분류·정리</h1>
+  <div id="org"></div>
+</section>
+
+<section class="panel" id="tab-admin">
+  <h1 class="hello">처리 현황</h1>
+  <p class="sub">프로그램이 지금 하는 일과 보관 현황, 확인이 필요한 문서입니다.</p>
+  <h2>지금 하는 일</h2>
+  <div class="box" id="now"></div>
+  <h2>기다리는 파일</h2>
+  <div class="box" id="waiting"></div>
+  <h2>최근 처리한 파일</h2>
+  <div class="box" id="done"></div>
+  <h2>보관 현황</h2>
+  <div id="stat" class="grid"></div>
+  <h2>확인이 필요한 문서</h2>
+  <div class="box" id="review"></div>
+  <details><summary>용어집 (같은 뜻의 말을 묶어 검색에 함께 씀)</summary>
+    <div class="box">
+      <p class="info">한 줄에 한 묶음, 쉼표로 구분합니다.</p>
+      <textarea id="gloss"></textarea>
+      <p><button class="btn p" id="gsave">용어집 저장</button></p>
+    </div>
+  </details>
+  <h2>프로그램</h2>
+    <div class="box">
+      <p><label class="switch" id="sw-start-l"><input type="checkbox" id="sw-start"><span class="track"><span class="knob"></span></span><span>Windows를 시작할 때 자동으로 켜기</span></label></p>
+      <p class="row2"><button class="btn" id="scan">문서함 전체 다시 점검</button><span class="info">놓친 변화가 없는지 문서함을 처음부터 다시 봅니다(밤마다 자동으로도 함).</span></p>
+      <p class="row2"><button class="btn danger" id="quit">프로그램 끄기</button><span class="info">검색과 자동 정리가 모두 멈춥니다. 다시 켜려면 바탕화면의 '문서 검색'을 누릅니다.</span></p>
+    </div>
+</section>
+</main>
+</div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+{
+const TOKEN = document.querySelector('meta[name="docarchive-token"]').content;
+const $ = s => document.querySelector(s);
+const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); Object.assign(e, props); for (const k of kids) e.append(k); return e; };
+async function api(path, opts = {}) {
+  const r = await fetch(path, {...opts, headers: {'X-Token': TOKEN, 'Content-Type': 'application/json', ...(opts.headers || {})}});
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.detail || r.statusText);
+  return body;
+}
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 3500); }
+const button = (text, fn, cls) => { const b = el('button', {textContent: text, className: 'btn' + (cls ? ' ' + cls : '')}); b.type = 'button'; b.onclick = fn; return b; };
+function snippet(text) {  // <<x>> -> <mark>x</mark>, safely
+  const frag = document.createDocumentFragment();
+  (text || '').split(/(<<[^>]*>>)/).forEach(p => { if (p.startsWith('<<') && p.endsWith('>>')) frag.append(el('mark', {textContent: p.slice(2, -2)})); else frag.append(p); });
+  return frag;
+}
+function locText(r) { if (r.loc && r.loc.slide) return ' · 슬라이드 ' + r.loc.slide; if (r.loc && r.loc.page) return ' · p.' + r.loc.page; return r.heading ? ' · ' + r.heading : ''; }
+async function openDoc(doc_id, target, anchor) {
+  try { await api('/api/open', {method: 'POST', body: JSON.stringify({doc_id, target, anchor})}); } catch (e) { toast(e.message); }
+}
+function showTab(name) {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === name));
+  document.querySelectorAll('section.panel').forEach(p => p.classList.toggle('on', p.id === 'tab-' + name));
+  if (name === 'admin') loadAdmin();
+  if (name === 'organize' && window.loadOrganize) window.loadOrganize();
+  if (name === 'chat' && window.loadChat) window.loadChat();
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { history.replaceState(null, '', '#' + b.dataset.tab); showTab(b.dataset.tab); });
+
+// ---------------------------------------------------------------- search
+let clueState = null;  // {interpretation, removed:Set, pinned:Set}
+function filters() {
+  return {exts: $('#f-ext').value, root: $('#f-root').value, folder: $('#f-folder').value.trim(), date_from: $('#f-from').value, date_to: $('#f-to').value, author: $('#f-author').value.trim()};
+}
+const FT = {docx: ['w', 'W'], doc: ['w', 'W'], pptx: ['p', 'P'], ppt: ['p', 'P'], pdf: ['f', 'PDF'], txt: ['', 'TXT'],
+  xlsx: ['x', 'X'], xls: ['x', 'X'], xlsm: ['x', 'X'], csv: ['x', 'CSV'], hwp: ['h', '한'], hwpx: ['h', '한'],
+  jpg: ['i', 'IMG'], jpeg: ['i', 'IMG'], png: ['i', 'IMG']};
+function fileIcon(name) {
+  const ext = (name.match(/\.([^.]+)$/) || [, ''])[1].toLowerCase();
+  const [cls, label] = FT[ext] || ['', (ext || '?').slice(0, 4).toUpperCase()];
+  return el('div', {className: 'ft ' + cls, textContent: label});
+}
+function showHome(on) { $('#home').style.display = on ? '' : 'none'; if (on) loadHome(); }
+function renderResults(data) {
+  showHome(false);
+  const box = $('#results'); box.replaceChildren();
+  $('#info').textContent = (data.results.length ? `${data.total ?? data.results.length}건` + (data.expanded && Object.keys(data.expanded).length ? ` · 함께 찾은 말: ${Object.values(data.expanded).flat().join(', ')}` : '') : '찾은 문서가 없습니다.') + (data.fallback ? ' · ' + data.fallback : '');
+  if (data.suggestions && data.suggestions.length) {
+    const s = el('div', {className: 'sugg info'}, '혹시 ');
+    data.suggestions.forEach(w => { const a = el('a', {textContent: w}); a.onclick = () => { $('#q').value = w; run(); }; s.append(a); });
+    s.append('?'); $('#info').append(s);
+  }
+  $('#ask').replaceChildren(data.clarify ? el('div', {className: 'ask', textContent: data.clarify}) : '');
+  for (const r of data.results) {
+    const h = el('h3', {textContent: r.title && r.title !== r.name && !r.name.startsWith(r.title) ? `${r.name} — ${r.title}` : r.name});
+    if (r.status === 'missing') h.append(el('span', {className: 'badge missing', textContent: '원본 없음'}));
+    if (r.match === 'exact') h.append(el('span', {className: 'badge exact', textContent: '정확히 일치'}));
+    const meta = [r.author, (r.modified || r.created || '').slice(0, 10)].filter(Boolean).join(' · ');
+    const path = el('div', {className: 'path'});
+    if (r.class_dir) path.append('분류: ', el('b', {textContent: r.class_dir}), '  ·  ');
+    path.append(`원본: ${r.root}/${r.rel_path}${locText(r)}${meta ? '  ·  ' + meta : ''}`);
+    const body = el('div', {className: 'body'}, h, path, el('div', {className: 'snip'}, snippet(r.snippet)));
+    if (r.why) body.append(el('div', {className: 'why', textContent: '찾은 이유: ' + r.why}));
+    body.append(el('div', {className: 'btns'},
+      button('원본 열기', () => openDoc(r.doc_id, 'source'), 'p sm'),
+      button('노트 열기', () => openDoc(r.doc_id, 'note', r.anchor || r.heading || null), 'sm'),
+      button('폴더 열기', () => openDoc(r.doc_id, 'folder'), 'sm')));
+    box.append(el('div', {className: 'res'}, fileIcon(r.name || ''), body));
+  }
+}
+function renderChips(interp) {
+  const box = $('#chips'); box.replaceChildren();
+  if (!interp) return;
+  box.append(el('span', {className: 'info', textContent: '이렇게 이해했어요'}));
+  for (const c of interp.chips || []) {
+    if (clueState.removed.has(c.key)) continue;
+    const pinned = clueState.pinned.has(c.key);
+    const chip = el('span', {className: 'chip' + (pinned ? ' pin' : ''), title: pinned ? '조건으로 고정됨(누르면 해제)' : '누르면 꼭 맞아야 하는 조건으로 고정'}, c.label);
+    chip.onclick = e => { if (e.target.tagName === 'BUTTON') return; pinned ? clueState.pinned.delete(c.key) : clueState.pinned.add(c.key); run(true); };
+    const x = el('button', {textContent: '×', title: '이 해석 지우기'}); x.onclick = () => { clueState.removed.add(c.key); run(true); };
+    chip.append(x); box.append(chip);
+  }
+  if (clueState.removed.size || clueState.pinned.size) {
+    const reset = el('a', {textContent: '처음 해석으로', title: '지우거나 고정한 것을 모두 되돌리고 다시 해석'});
+    reset.style.cssText = 'cursor:pointer;margin-left:8px;text-decoration:underline';
+    reset.onclick = () => { clueState = null; renderChips(null); run(false); };
+    box.append(reset);
+  }
+}
+let seq = 0;  // only the latest request may draw on the screen
+let lastKey = '', lastAt = 0;
+function dup(key) {  // a field's change event and the form submit fire together: send one request, not two
+  if (key === lastKey && Date.now() - lastAt < 800) return true;
+  lastKey = key; lastAt = Date.now(); return false;
+}
+async function run(keepClue = false) {
+  const q = $('#q').value.trim();
+  if (!q) { seq++; lastKey = ''; clueState = null; renderChips(null); $('#info').textContent = ''; $('#results').replaceChildren(); $('#ask').replaceChildren(); showHome(true); return; }
+  const mode = document.querySelector('input[name=mode]:checked').value;
+  try {
+    if (mode === 'clue') {
+      const reuse = keepClue && clueState && clueState.q === q;
+      const st = reuse ? clueState : {q, removed: new Set(), pinned: new Set(), interpretation: null};
+      const body = JSON.stringify({q, filters: filters(), interpretation: st.interpretation, removed: [...st.removed], pinned: [...st.pinned]});
+      if (dup('clue' + body)) return;
+      if (!reuse) { clueState = st; renderChips(null); }
+      const my = ++seq;
+      $('#info').textContent = '찾는 중… AI가 단서를 읽고 있습니다(PC에 따라 수십 초 걸릴 수 있음)';
+      if (!reuse) {  // while the AI reads the clue, the plain word search shows what it finds right away
+        api('/api/search?' + new URLSearchParams({q, ...filters()})).then(kw => {
+          if (my !== seq || st !== clueState || st.interpretation) return;
+          renderResults(kw);
+          $('#info').textContent = `단어로 먼저 찾은 ${kw.results.length}건 · AI가 단서를 읽는 중이라 곧 결과가 바뀝니다`;
+        }).catch(() => {});
+      }
+      try {
+        // first the AI reads the clue and the results show; then it checks each result (the slow part on a small GPU)
+        const first = !st.interpretation;
+        const data = await api('/api/clue', {method: 'POST', body: first ? JSON.stringify({...JSON.parse(body), rerank: false}) : body});
+        if (my !== seq || st !== clueState) return;
+        st.interpretation = data.interpretation; renderChips(data.interpretation); renderResults(data);
+        if (first && data.interpretation && data.interpretation.source === 'llm' && data.results.length) {
+          $('#info').append(' · AI가 결과를 하나씩 확인하는 중…');
+          const again = JSON.stringify({q, filters: filters(), interpretation: st.interpretation, removed: [...st.removed], pinned: [...st.pinned]});
+          const checked = await api('/api/clue', {method: 'POST', body: again});
+          if (my !== seq || st !== clueState) return;
+          renderChips(checked.interpretation); renderResults(checked);
+        }
+      } catch (e) { if (my === seq) $('#info').textContent = '오류: ' + e.message; }
+    } else {
+      clueState = null; renderChips(null);
+      const p = new URLSearchParams({q, ...filters()});
+      if (dup('kw' + p)) return;
+      const my = ++seq;
+      $('#info').textContent = '찾는 중…';
+      try {
+        const data = await api('/api/search?' + p);
+        if (my !== seq) return;
+        renderResults(data);
+      } catch (e) { if (my === seq) $('#info').textContent = '오류: ' + e.message; }
+    }
+  } catch (e) { $('#info').textContent = '오류: ' + e.message; }
+}
+const sameClue = () => clueState && clueState.q === $('#q').value.trim() && clueState.interpretation && clueState.interpretation.source === 'llm';
+$('#sf').onsubmit = e => { e.preventDefault(); run(sameClue()); };
+document.querySelectorAll('.filters input, .filters select').forEach(x => x.addEventListener('change', () => { if ($('#q').value.trim()) run(sameClue()); }));
+
+// ---------------------------------------------------------------- status bar and switches (every few seconds)
+const ACTION = {moved: '정리함', pending: '분류 대기', duplicate: '이미 있어 지움', partial: '일부 남음', error: '오류', waiting: '기다림', locked: '사용 중'};
+let lastStatus = null;
+function statusLine(s) {
+  const ing = s.ingest || {}, inbox = ing.inbox || {}, c = s.control || {};
+  const ai = c.ai || {};
+  const aiNote = ai.stopped ? ' · AI가 멈췄습니다(AI 스위치를 껐다 켜 보세요)'
+    : ai.on && !ai.ready ? ' · AI 준비 중(모델을 읽는 중)' : ai.on ? ' · AI 켜짐' : ' · AI 꺼짐';  // always shown
+  if (ing.state === 'blocked') return {cls: 'bad', text: '수집을 멈췄습니다: ' + (ing.last_error || '설정을 확인하세요')};
+  if (!c.auto) return {cls: '', text: '자동 정리가 꺼져 있습니다. 입력 폴더 처리와 AI 분류는 켤 때까지 멈춥니다(검색은 됩니다)' + aiNote};
+  if (inbox.current) {
+    const n = inbox.total || 1, i = Math.min((inbox.done || 0) + 1, n);
+    return {cls: 'busy', pct: 100 * (inbox.done || 0) / n, text: `입력 폴더 처리 중 ${i}/${n} · ${inbox.current}` + aiNote};
+  }
+  if (ing.state === 'scanning' && ing.progress) {
+    const pr = ing.progress;
+    return {cls: 'busy', pct: 100 * pr.done / Math.max(pr.total, 1), text: `문서함 점검 중 ${pr.done}/${pr.total} · ${pr.current || ''}` + aiNote};
+  }
+  const cl = ing.classify || {};
+  if (cl.current) {
+    const n = cl.total || 1;
+    const left = timeLeft(cl.done || 0, n);
+    return {cls: 'busy', pct: 100 * (cl.done || 0) / n,
+      text: `AI가 문서를 읽고 분류하는 중 ${(cl.done || 0).toLocaleString()}/${n.toLocaleString()}` + (left ? ` · 남은 시간 ${left}` : '') + ` · ${cl.current}`};
+  }
+  const parts = [];
+  if ((inbox.waiting || []).length) parts.push(`입력 폴더에서 기다리는 파일 ${inbox.waiting.length}개(처리 현황에서 이유 확인)`);
+  else parts.push('입력 폴더 비어 있음');
+  if (s.pending) parts.push(`분류 대기 ${s.pending}건`);
+  return {cls: '', text: parts.join(' · '), pendingLink: !!s.pending, tail: aiNote};
+}
+// remaining time of the AI reading, from the speed seen on this screen in the last minutes
+const seen = [];
+function timeLeft(done, total) {
+  const now = Date.now();
+  if (!seen.length || done < seen[seen.length - 1].done) seen.length = 0;  // a new run
+  if (!seen.length || seen[seen.length - 1].done !== done) seen.push({t: now, done});
+  while (seen.length > 2 && now - seen[0].t > 15 * 60000) seen.shift();
+  const a = seen[0], b = seen[seen.length - 1];
+  if (b.done - a.done < 2 || b.t - a.t < 20000) return '';
+  const sec = (total - done) / ((b.done - a.done) / ((b.t - a.t) / 1000));
+  if (!isFinite(sec) || sec <= 0) return '';
+  const m = Math.round(sec / 60);
+  return m < 60 ? `약 ${Math.max(m, 1)}분` : `약 ${Math.floor(m / 60)}시간` + (m % 60 >= 10 && m < 600 ? ` ${m % 60}분` : '');
+}
+async function refreshStatus() {
+  try {
+    const s = await api('/api/status'); lastStatus = s;
+    const st = statusLine(s), bar = $('#status');
+    bar.className = 'status ' + (st.cls || '');
+    $('#st-bar').style.width = (st.pct || 0) + '%';
+    const t = $('#st-text'); t.replaceChildren(st.text);
+    if (st.pendingLink) { const a = el('a', {textContent: '보기'}); a.onclick = () => showTab('organize'); t.append(' ', a); }
+    if (st.tail) t.append(st.tail);
+    const np = $('#nav-pending');
+    np.textContent = s.pending || ''; np.style.display = s.pending ? '' : 'none';
+    np.title = s.pending ? `폴더를 못 정해 기다리는 문서 ${s.pending}건` : '';
+    const c = s.control || {}, ai = c.ai || {};
+    $('#sw-auto').checked = !!c.auto; $('#sw-auto-l').classList.toggle('on', !!c.auto);
+    $('#sw-ai').checked = !!ai.on; $('#sw-ai').disabled = !ai.managed; $('#sw-ai-l').classList.toggle('on', !!ai.on);
+    if (!ai.managed) $('#sw-ai-l').title = '설정에 AI 서버가 없어 켤 수 없습니다';
+    if ($('#tab-admin').classList.contains('on')) drawNow(s);
+  } catch (e) { $('#st-text').textContent = '프로그램과 연결이 끊겼습니다. 꺼졌다면 바탕화면의 문서 검색을 누르세요'; $('#status').className = 'status bad'; }
+}
+async function setControl(body, revert) {
+  try { await api('/api/control', {method: 'POST', body: JSON.stringify(body)}); refreshStatus(); }
+  catch (e) { toast(e.message); revert && revert(); }
+}
+$('#sw-auto').onchange = e => setControl({auto: e.target.checked}, () => { e.target.checked = !e.target.checked; });
+$('#sw-ai').onchange = e => {
+  if (e.target.checked) toast('AI를 켭니다. 모델을 읽는 데 1분쯤 걸립니다');
+  setControl({ai: e.target.checked}, () => { e.target.checked = !e.target.checked; });
+};
+setInterval(refreshStatus, 3000); refreshStatus();
+
+// ---------------------------------------------------------------- 처리 현황
+function table(headers, rows) {
+  const t = el('table'); t.append(el('tr', {}, ...headers.map(h => el('th', {textContent: h}))));
+  for (const r of rows) t.append(el('tr', {}, ...r.map(c => c instanceof Node ? el('td', {className: 'act'}, c) : el('td', {className: 'nm', textContent: c ?? ''}))));
+  return t;
+}
+function drawNow(s) {
+  const st = statusLine(s);
+  const ing = s.ingest || {}, cl = ing.classify || {}, gr = ing.grouped;
+  $('#now').replaceChildren(el('div', {}, st.text + (st.tail || '')),
+    cl.total ? el('div', {className: 'info', textContent: `AI가 읽은 문서 ${(cl.done || 0).toLocaleString()} / ${cl.total.toLocaleString()}. 읽은 문서는 요약과 주제가 노트에 적히고, 주제별 분류 폴더로 들어갑니다.`}) : '',
+    gr ? el('div', {className: 'info', textContent: `최근 주제로 묶음: 폴더 ${gr.folders}개, 문서 ${gr.filed}개 (${(gr.ts || '').slice(11, 16)})`}) : '');
+  const inbox = (s.ingest || {}).inbox || {};
+  $('#waiting').replaceChildren((inbox.waiting || []).length
+    ? table(['파일', '이유'], inbox.waiting.map(w => [w.name, w.detail]))
+    : el('div', {className: 'empty', textContent: '없음'}));
+  $('#done').replaceChildren((inbox.recent || []).length
+    ? table(['시각', '파일', '처음 결과', '처음 넣은 곳'], inbox.recent.map(r => [r.ts.slice(11, 16), r.name, ACTION[r.action] || r.action, where(r)]))
+    : el('div', {className: 'empty', textContent: '아직 없음'}));
+}
+function where(r) {  // the folder inside the archive, shortened
+  if (!r.dst) return r.detail || '';
+  const parts = r.dst.split(/[\\/]/);
+  return parts.slice(Math.max(parts.length - 3, 0), parts.length - (r.action === 'moved' && /\.[^.\\/]+$/.test(r.dst) ? 1 : 0)).join('/');
+}
+async function loadAdmin() {
+  try {
+    const s = lastStatus || await api('/api/status');
+    drawNow(s);
+    const st = $('#stat'); st.replaceChildren();
+    const docs = s.documents || {};
+    const card = (n, label) => el('div', {className: 'card'}, el('b', {textContent: n}), label);
+    st.append(card((docs.ok || 0) + (docs.warning || 0), '보관한 파일'), card(s.pending || 0, '분류 대기'),
+      card(docs.missing || 0, '원본이 사라짐'), card(s.open_review || 0, '확인 필요'));
+    if (s.drm) {  // company DRM: this program cannot read them (never decrypts); found by file name
+      const c = card(s.drm, '암호화(DRM) 문서: 이름으로만 찾음');
+      c.title = 'DRM이 걸린 문서는 Word 등 허가된 프로그램만 열 수 있어 이 프로그램은 내용을 읽지 않습니다. 원본은 그대로 보관되고 파일 이름으로 찾을 수 있습니다';
+      st.append(c);
+    }
+    await loadReview();
+    if (!$('#gloss').dataset.dirty) { const g = await api('/api/glossary'); $('#gloss').value = g.groups.map(x => x.join(', ')).join('\n'); }
+    const c = await api('/api/control');
+    $('#sw-start').checked = c.autostart === 'on'; $('#sw-start').disabled = c.autostart == null;
+    $('#sw-start-l').title = c.autostart == null ? 'Windows에서만 쓰는 설정입니다' : '';
+    $('#quit').disabled = !c.can_quit;
+  } catch (e) { toast(e.message); }
+}
+async function loadReview() {
+  try {
+    const rv = await api('/api/review?classify=false');  // 분류 대기 lives in its own tab
+    const kind = {convert_failed: '내용을 읽지 못함', inbox_failed: '입력 실패', index_failed: '노트 만들기 실패'};
+    $('#review').replaceChildren(rv.length ? table(['문제', '파일', '이유', ''], rv.map(r => [kind[r.kind] || r.kind, r.path || '', r.reason || '',
+      button('확인함', async () => { await api(`/api/review/${r.id}/resolve`, {method: 'POST'}); loadReview(); }, 'sm')]))
+      : el('div', {className: 'empty', textContent: '없음'}));
+  } catch (e) { toast(e.message); }
+}
+$('#sw-start').onchange = e => setControl({autostart: e.target.checked}, () => { e.target.checked = !e.target.checked; });
+$('#gloss').oninput = () => { $('#gloss').dataset.dirty = '1'; };
+$('#gsave').onclick = async () => {
+  const lines = $('#gloss').value.split('\n').map(l => l.split(',').map(x => x.trim()).filter(Boolean)).filter(g => g.length);
+  const single = lines.filter(g => g.length === 1).map(g => g[0]);
+  if (single.length && !confirm(`같은 뜻의 말이 하나뿐인 줄은 저장하지 않습니다: ${single.slice(0, 5).join(', ')}${single.length > 5 ? ' …' : ''}\n계속할까요?`)) return;
+  try { await api('/api/glossary', {method: 'PUT', body: JSON.stringify({groups: lines.filter(g => g.length > 1)})}); delete $('#gloss').dataset.dirty; toast('용어집을 저장했습니다'); } catch (e) { toast(e.message); }
+};
+$('#scan').onclick = async () => { try { await api('/api/scan', {method: 'POST'}); toast('전체 점검을 시작했습니다'); } catch (e) { toast(e.message); } };
+$('#quit').onclick = async () => {
+  if (!confirm('프로그램을 끕니다. 검색과 자동 정리가 멈춥니다. 다시 켜려면 바탕화면의 문서 검색을 누르세요.')) return;
+  try { await api('/api/control', {method: 'POST', body: JSON.stringify({quit: true})}); document.body.replaceChildren(el('main', {}, el('h2', {textContent: '프로그램을 껐습니다'}), el('p', {className: 'info', textContent: '다시 켜려면 바탕화면의 문서 검색을 누르세요. 이 창은 닫아도 됩니다.'}))); }
+  catch (e) { toast(e.message); }
+};
+(async () => {  // root choices for the filter
+  try { const s = await api('/api/status'); for (const r of s.roots) $('#f-root').append(el('option', {value: r.name, textContent: r.name})); } catch (e) { /* page still works */ }
+})();
+// ---------------------------------------------------------------- home: what there is, and how to start
+const GUIDE_OFF = 'da-guide-off';
+function guideOff() { try { return localStorage.getItem(GUIDE_OFF) === '1'; } catch (e) { return false; } }
+$('#help-x').onclick = () => { try { localStorage.setItem(GUIDE_OFF, '1'); } catch (e) { /* stays for this visit */ } $('#help').style.display = 'none'; };
+let homeAt = 0;
+async function loadHome() {
+  if (Date.now() - homeAt < 5000) return;
+  homeAt = Date.now();
+  if (guideOff()) $('#help').style.display = 'none';
+  try {
+    const [s, f] = await Promise.all([lastStatus ? Promise.resolve(lastStatus) : api('/api/status'), api('/api/folders')]);
+    const docs = s.documents || {};
+    const tile = (n, label, cls, fn) => { const t = el('div', {className: 'tile' + (cls ? ' ' + cls : '')}, el('b', {textContent: Number(n).toLocaleString()}), el('span', {textContent: label})); if (fn) { t.classList.add('click'); t.onclick = fn; t.title = '눌러서 보기'; } return t; };
+    $('#tiles').replaceChildren(
+      tile((docs.ok || 0) + (docs.warning || 0), '보관한 문서'),
+      tile(f.folders.length, '분류 폴더'),
+      tile(s.pending || 0, '폴더를 못 정해 기다리는 문서', s.pending ? 'warn' : '', s.pending ? () => { history.replaceState(null, '', '#organize'); showTab('organize'); } : null));
+    if (s.inbox) $('#help-inbox').textContent = ` (위치: ${s.inbox})`;
+    const box = $('#folders');
+    if (f.folders.length) {
+      box.replaceChildren(...f.folders.slice(0, 40).map(x => {
+        const b = el('button', {type: 'button', title: `AI와 대화에서 '${x.name}' 폴더에 무엇이 있는지 묻기`}, x.name, el('small', {textContent: x.n}));
+        b.onclick = () => { history.replaceState(null, '', '#chat'); showTab('chat'); const q = $('#chat-q'); q.value = `${x.name} 폴더에 뭐가 있어?`; q.focus(); };
+        return b;
+      }));
+    }
+  } catch (e) { /* the search works without the home numbers */ }
+}
+setInterval(() => { if ($('#tab-search').classList.contains('on') && $('#home').style.display !== 'none') loadHome(); }, 30000);
+loadHome();
+window.DA = {api, el, toast, $, button, table, showTab, openDoc};
+}
+</script>
+<script src="/organize.js"></script>
+<script src="/chat.js"></script>
+<script>
+{ const t = location.hash.slice(1); if (['chat', 'organize', 'admin'].includes(t)) window.DA.showTab(t); }
+</script>
+</body>
+</html>

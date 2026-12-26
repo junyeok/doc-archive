@@ -1,0 +1,17 @@
+# environments and caches
+.pixi/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+
+# build output: Windows bundles, zips, parts (made by packaging/, several GB)
+dist/
+
+# development review logs (local paths, not needed to work on the code)
+reviews/
+
+# local settings and data
+config.toml
+data/
+*.log
